@@ -1,0 +1,4 @@
+# NVIDIA CUDA libraries for fast speech-to-text on the GPU (~1 GB).
+# Installed only when the installer finds an NVIDIA graphics card.
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cudnn-cu12==9.29.0.40

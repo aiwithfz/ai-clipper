@@ -1,0 +1,83 @@
+# ============================================================
+#  AI Clipper settings — edits apply automatically (no restart needed)
+# ============================================================
+
+# Where jobs, clips and caches are stored
+data_dir: data
+
+# ---------- AI (easiest: use the "AI settings" button in the app) ----------
+ai:
+  provider: gemini        # gemini | openai | claude | ollama   (API keys are kept in .env)
+
+gemini:
+  model: gemini-3.8-flash
+
+openai:
+  model:                  # pick one in AI settings (list comes from your OpenAI account)
+
+ollama:
+  model:                  # a model you downloaded, e.g. qwen3:8b   (ollama pull qwen3:8b)
+  host: http://localhost:11434
+  num_ctx: 16384          # context window for local models (bigger = more VRAM)
+
+claude:
+  model: claude-opus-5-5
+  effort: high            # low | medium | high  (higher = better picks, slower)
+
+# ---------- Speech to text (runs on your PC) ----------
+whisper:
+  model: auto             # auto = large-v3 on an NVIDIA GPU (best Hindi), large-v3-turbo on CPU (faster)
+  device: auto            # auto, cuda (NVIDIA GPU) or cpu
+  compute_type: auto      # auto = float16 on GPU, int8 on CPU
+  language: hi            # spoken language (hi = Hindi/Hinglish)
+
+# ---------- Clip selection ----------
+clips:
+  min_seconds: 30
+  max_seconds: 60
+  per_10_minutes: 1.5     # roughly how many Shorts to aim for per 10 min of video
+  max_clips: 12
+
+# ---------- Shorts layout (1080x1920) ----------
+layout:
+  face_position: bottom   # bottom = screen on top, face below; top = face on top
+  face_ratio: 0.30        # share of the height for your face (0.30 = 30%). Screen gets the rest (70%).
+  audio_from: screen      # screen = OBS audio, face = iPhone audio
+  screen_mode: smart      # smart = auto-pan to where things change on screen, center = fixed centre crop, fit = whole screen (small)
+  screen_zoom: 1.0        # >1 zooms further into the screen (e.g. 1.2)
+  fps: 30
+  encoder: auto           # auto = NVIDIA NVENC if available, else libx264
+  loudnorm: true          # normalise loudness for Shorts (-14 LUFS)
+
+# ---------- Captions ----------
+captions:
+  style: hinglish         # hinglish (Roman script)
+  font: Arial Black
+  font_size: 74
+  words_per_line: 3
+  color: "&H00FFFFFF"     # ASS colour &HAABBGGRR — white
+  highlight_color: "&H0000E5FF"  # yellow for the spoken word
+  uppercase: false
+  position: seam          # seam = between face and screen, bottom, center
+
+# ---------- YouTube ----------
+youtube:
+  client_secret: client_secret.json   # download from Google Cloud Console (see README)
+  token_file: data/youtube_token.json
+  category_id: "28"       # 28 = Science & Technology, 27 = Education
+  default_language: hi
+  add_shorts_tag: true
+
+# ---------- OBS live auto-clipping ----------
+obs:
+  host: localhost
+  port: 4455
+  password: ""            # OBS > Tools > WebSocket Server Settings
+  check_every_minutes: 4  # analyse the live recording this often
+  lookback_minutes: 6     # how much of the latest recording each check looks at
+  auto_start_recording: true   # start OBS recording automatically when you go live
+  auto_upload_private: false   # upload live clips straight to YouTube as private
+  min_score: 7            # only keep live moments the AI scores >= this (1-10)
+  # If your OBS scene has a face cam overlay, set its box (in OBS canvas pixels)
+  # so live Shorts get the face on top. Leave empty for screen-only live Shorts.
+  face_region: []         # e.g. [1500, 760, 400, 300]  -> x, y, width, height

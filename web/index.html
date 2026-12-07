@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Clipper</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --panel2:#1d232c; --line:#2a313c; --text:#e6edf3; --muted:#8b949e;
+          --accent:#ff3d57; --ok:#3fb950; --warn:#d29922; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:14px; padding:10px 18px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0 auto 0 0; letter-spacing:.3px; }
+  header h1 span { color:var(--accent); }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:20px; background:var(--panel2); border:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .dot { width:8px; height:8px; border-radius:50%; background:#555; }
+  .dot.on { background:var(--ok); } .dot.rec { background:var(--accent); animation:blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity:.3; } }
+  button { font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:7px; padding:6px 12px; cursor:pointer; }
+  button:hover { border-color:#4b5563; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.green { background:#238636; border-color:#2ea043; color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  input, textarea, select { font:inherit; color:var(--text); background:#0b0e13; border:1px solid var(--line); border-radius:7px; padding:6px 9px; width:100%; }
+  textarea { resize:vertical; }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  main { display:grid; grid-template-columns: 330px 1fr; min-height:calc(100vh - 52px); }
+  aside { border-right:1px solid var(--line); background:var(--panel); padding:16px; overflow:auto; }
+  aside h2, section h2 { font-size:13px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); margin:6px 0 10px; }
+  .row { display:flex; gap:6px; } .row > * { flex:1; } .row > button { flex:0 0 auto; }
+  .job { padding:10px; border:1px solid var(--line); border-radius:9px; margin-bottom:8px; cursor:pointer; background:var(--panel2); }
+  .job.sel { border-color:var(--accent); }
+  .job .name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .job .meta { font-size:12px; color:var(--muted); }
+  .bar { height:4px; background:#0b0e13; border-radius:3px; margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); transition:width .5s; }
+  section.content { padding:18px 22px; overflow:auto; }
+  .empty { color:var(--muted); text-align:center; margin-top:15vh; font-size:15px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(560px, 100%), 1fr)); gap:16px; }
+  .card { display:grid; grid-template-columns: 230px 1fr; gap:14px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .card.rejected { opacity:.4; }
+  .card video { width:230px; aspect-ratio:9/16; background:#000; border-radius:8px; }
+  .ph { width:230px; aspect-ratio:9/16; border-radius:8px; background:#0b0e13; display:flex; align-items:center; justify-content:center; color:var(--muted); text-align:center; padding:10px; }
+  .score { font-weight:700; color:#fff; background:var(--accent); border-radius:6px; padding:1px 7px; font-size:12px; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:5px; background:var(--panel2); border:1px solid var(--line); color:var(--muted); }
+  .tag.ok { color:var(--ok); border-color:#2ea04366; } .tag.warn { color:var(--warn); } .tag.err { color:#f85149; }
+  .why { font-size:12px; color:var(--muted); margin-top:6px; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .times { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+  .nudge { display:flex; gap:4px; margin-top:4px; } .nudge button { padding:1px 7px; font-size:12px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:12px; margin-top:10px; }
+  .err { color:#f85149; font-size:12px; margin-top:6px; white-space:pre-wrap; }
+  .modal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:10; }
+  .modal.show { display:flex; }
+  .modal .box { width:min(760px, 92vw); max-height:80vh; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .fl { overflow:auto; margin-top:10px; border:1px solid var(--line); border-radius:8px; }
+  .fl div { padding:7px 10px; border-bottom:1px solid var(--line); cursor:pointer; display:flex; justify-content:space-between; }
+  .fl div:hover { background:var(--panel2); }
+  .livebox { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:16px; }
+  .log { font:12px Consolas, monospace; color:var(--muted); max-height:140px; overflow:auto; white-space:pre-wrap; margin-top:8px; }
+  a { color:var(--blue); }
+  header { flex-wrap:wrap; }
+  @media (max-width: 1000px) {
+    main { grid-template-columns: 1fr; }
+    aside { border-right:0; border-bottom:1px solid var(--line); }
+  }
+  @media (max-width: 620px) {
+    .card { grid-template-columns: 1fr; }
+    .card video, .ph { width:100%; max-width:300px; margin:auto; display:block; }
+  }
+  .hint { font-size:12px; color:var(--muted); }
+  .provs { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-top:6px; }
+  .prov { border:1px solid var(--line); border-radius:9px; padding:9px 10px; cursor:pointer; background:var(--panel2); }
+  .prov.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+  .prov b { display:block; font-size:13px; } .prov .hint { display:block; margin-top:3px; }
+  .inuse { color:var(--ok); font-weight:600; }
+  .aimsg { font-size:13px; margin-top:10px; min-height:18px; white-space:pre-wrap; }
+  .aimsg.ok { color:var(--ok); } .aimsg.bad { color:#f85149; }
+  .step { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; background:var(--panel2); }
+  .step h3 { margin:0; font-size:14px; display:flex; align-items:center; gap:8px; }
+  .step .st { margin-left:auto; font-size:12px; font-weight:600; }
+  .st.ok { color:var(--ok); } .st.todo { color:var(--warn); } .st.off { color:var(--muted); }
+  .step ol { margin:6px 0 4px 18px; padding:0; font-size:12.5px; color:var(--text); } .step li { margin:3px 0; }
+  .step code { background:#0b0e13; padding:1px 5px; border-radius:4px; font-size:12px; }
+  .advice { font-size:12px; color:var(--muted); background:#0b0e13; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI <span>Clipper</span> — Shorts studio</h1>
+  <button onclick="openSetup()" title="First-time setup: AI, YouTube and OBS">⚙ Setup</button>
+  <button id="aiBtn" onclick="openAI()" title="Choose which AI picks moments and writes titles">🧠 <span id="aiText">AI settings</span></button>
+  <span class="pill" id="obsPill"><i class="dot" id="obsDot"></i><span id="obsText">OBS live: off</span></span>
+  <button id="liveBtn" onclick="toggleLive()">Start live auto-clip</button>
+  <span class="pill"><i class="dot" id="ytDot"></i><span id="ytText">YouTube</span></span>
+  <button id="ytBtn" onclick="connectYT()">Connect YouTube</button>
+</header>
+<main>
+  <aside>
+    <h2>New project</h2>
+    <label>Screen recording (OBS or any screen video) *</label>
+    <div class="row"><input id="screen" placeholder="C:\Users\you\Videos\my-recording.mp4"><button onclick="browse('screen')">Browse</button></div>
+    <label>Face video(s) from your phone or camera — optional, one per line</label>
+    <div class="row"><textarea id="face" rows="3" placeholder="C:\Users\you\Videos\IMG_1234.MOV"></textarea><button onclick="browse('face')">Add</button></div>
+    <label>What is the video about? (helps the AI)</label>
+    <textarea id="notes" rows="2" placeholder="e.g. How to install Ollama and run Qwen locally"></textarea>
+    <label>How many Shorts</label>
+    <select id="num"><option value="">Auto (by length)</option><option>3</option><option>5</option><option>8</option><option>10</option><option>12</option></select>
+    <div style="margin-top:12px"><button class="primary" style="width:100%" onclick="createJob()">✂ Make Shorts</button></div>
+    <div class="err" id="formErr"></div>
+    <h2 style="margin-top:22px">Projects</h2>
+    <div id="jobs"></div>
+  </aside>
+  <section class="content">
+    <div class="livebox" id="livebox" style="display:none">
+      <b>OBS live auto-clipper</b> <span class="hint" id="liveInfo"></span>
+      <div class="log" id="liveLog"></div>
+    </div>
+    <div id="detail"><div class="empty">Pick a recording on the left and press <b>Make Shorts</b>.<br>Your Shorts will appear here to review, edit, and upload.</div></div>
+  </section>
+</main>
+
+<div class="modal" id="modal" onclick="if(event.target===this) closeModal()">
+  <div class="box">
+    <div class="row"><input id="bpath" onkeydown="if(event.key==='Enter') openDir(this.value)"><button onclick="openDir(document.getElementById('bpath').value)">Go</button><button onclick="closeModal()">Close</button></div>
+    <div class="fl" id="blist"></div>
+  </div>
+</div>
+
+<div class="modal" id="setupModal" onclick="if(event.target===this) closeSetup()">
+  <div class="box" style="overflow:auto">
+    <div class="row" style="align-items:center"><b style="font-size:15px">⚙ Set up AI Clipper</b><button onclick="closeSetup()">Close</button></div>
+    <div class="hint" style="margin-top:4px">Only step 1 is needed to make Shorts. YouTube and OBS are optional — you can always download the MP4s and upload them yourself.</div>
+    <div class="advice" id="suSystem"></div>
+
+    <div class="step">
+      <h3>1 · AI that picks your best moments <span class="st" id="suAiSt"></span></h3>
+      <ol>
+        <li>Easiest &amp; free: open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sign in with Google, click <b>Create API key</b>, then <b>Copy</b>.</li>
+        <li>Click <b>Open AI settings</b> below → <b>Google Gemini</b> → paste the key → <b>⚡ Test</b> → <b>Save</b>.</li>
+        <li>Prefer ChatGPT, Claude or a free local Ollama model? Pick it in the same window.</li>
+      </ol>
+      <button class="primary" onclick="closeSetup(); aiFromSetup = true; openAI()">Open AI settings</button>
+      <span class="hint" id="suAiInfo"></span>
+    </div>
+
+    <div class="step">
+      <h3>2 · Upload to YouTube <span class="hint">(optional, ~10 min once)</span> <span class="st" id="suYtSt"></span></h3>
+      <details><summary>Show the steps (Google Cloud — free)</summary>
+      <ol>
+        <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">console.cloud.google.com</a> with the Google account that owns your channel → create a project named <code>AI Clipper</code>.</li>
+        <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> → <b>Enable</b>.</li>
+        <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a> → <b>Get started</b>: app name <code>AI Clipper</code>, your email, audience <b>External</b>, agree → Create.</li>
+        <li><b>Audience</b> → <b>Test users</b> → <b>Add users</b> → your Gmail → Save.</li>
+        <li><b>Clients</b> → <b>Create client</b> → type <b>Desktop app</b> → Create → <b>Download JSON</b>.</li>
+        <li>Pick that downloaded file below, then click <b>Connect YouTube</b> and allow access (on “Google hasn't verified this app” click <b>Advanced → Go to AI Clipper</b>).</li>
+      </ol>
+      <div class="hint">Uploads are always <b>private</b> first. New Google projects may keep API uploads private until Google's free
+        <a href="https://support.google.com/youtube/contact/yt_api_form" target="_blank" rel="noopener">YouTube API audit</a> is approved. Limit: about 6 uploads a day.</div>
+      </details>
+      <div class="row" style="margin-top:8px; align-items:center">
+        <input type="file" id="suSecret" accept=".json,application/json" onchange="uploadSecret(this)">
+        <button onclick="connectYT().then(loadSetup)">Connect YouTube</button>
+      </div>
+      <div class="aimsg" id="suYtMsg"></div>
+    </div>
+
+    <div class="step">
+      <h3>3 · Auto-clip while live in OBS <span class="hint">(optional)</span> <span class="st" id="suObsSt"></span></h3>
+      <ol>
+        <li>In OBS: <b>Tools → WebSocket Server Settings</b> → tick <b>Enable WebSocket server</b> → <b>Apply</b>. (The app reads the password itself.)</li>
+        <li>In <b>Settings → Output → Recording</b>, set the format to <b>Hybrid MP4</b> or <b>MKV</b> (so the app can read it while you record).</li>
+        <li>Put your webcam in the same OBS scene — the app finds it and puts your face below the screen.</li>
+      </ol>
+      <button onclick="testOBS()">Test OBS connection</button>
+      <div class="aimsg" id="suObsMsg"></div>
+    </div>
+
+    <div class="actions"><button class="green" onclick="closeSetup(true)">Done</button></div>
+  </div>
+</div>
+
+<div class="modal" id="aiModal" onclick="if(event.target===this) closeAI()">
+  <div class="box" style="overflow:auto">
+    <div class="row" style="align-items:center"><b style="font-size:15px">🧠 AI settings</b><button onclick="closeAI()">Close</button></div>
+    <div class="hint" style="margin-top:4px">This AI picks the best moments, writes titles/descriptions/tags and turns captions into Hinglish.
+      Whisper (speech-to-text) and video rendering always run on your PC.</div>
+    <div class="provs" id="aiProvs"></div>
+
+    <div id="aiKeyRow">
+      <label>API key <a id="aiKeyLink" target="_blank" rel="noopener">— get a key</a></label>
+      <div class="row"><input id="aiKey" type="password" autocomplete="off" spellcheck="false">
+        <button id="aiKeyDel" onclick="removeKey()" title="Delete the saved key from this PC">Remove</button></div>
+      <div class="hint">Saved only on this PC (in the .env file in the app folder). It is never shown again here.</div>
+    </div>
+
+    <div id="aiOllamaRow">
+      <label>Ollama address</label>
+      <input id="aiHost" placeholder="http://localhost:11434">
+    </div>
+
+    <label>Model</label>
+    <div class="row"><input id="aiModel" list="aiModels" placeholder="choose or type a model name" autocomplete="off">
+      <button onclick="loadModels()">↻ Load models</button></div>
+    <datalist id="aiModels"></datalist>
+    <div class="hint" id="aiModelNote"></div>
+    <div class="advice" id="aiAdvice" style="display:none"></div>
+
+    <div class="actions">
+      <button onclick="testAI()">⚡ Test</button>
+      <button class="primary" onclick="saveAI()">Save &amp; use this AI</button>
+    </div>
+    <div class="aimsg" id="aiMsg"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let jobs = [], selected = localStorage.getItem('sel') || null, browseTarget = null, status = {};
+const sigs = {};          // clip card signature -> only redraw a card when something real changed
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = t => { t = Math.max(0, t); const m = Math.floor(t/60), s = (t%60).toFixed(1); return `${m}:${s.padStart(4,'0')}`; };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: {'Content-Type':'application/json'}, ...opts,
+                               body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || r.statusText);
+  return data;
+}
+
+// ---------------------------------------------------------------- file browser
+async function browse(target) { browseTarget = target; $('modal').classList.add('show');
+  const cur = $(target).value.trim().split('\n').pop(); openDir(cur ? cur.replace(/[\\/][^\\/]*$/, '') : (localStorage.getItem('lastDir') || '')); }
+function closeModal() { $('modal').classList.remove('show'); }
+async function openDir(path) {
+  try {
+    const d = await api('/api/browse?path=' + encodeURIComponent(path || ''));
+    $('bpath').value = d.path;
+    let html = d.path ? `<div onclick="openDir('${esc(d.parent).replace(/\\/g,'\\\\')}')">⬆ ..</div>` : '';
+    html += d.dirs.map(p => `<div onclick="openDir('${esc(p).replace(/\\/g,'\\\\')}')">📁 ${esc(p.split(/[\\/]/).filter(Boolean).pop() || p)}</div>`).join('');
+    html += d.files.sort((a,b) => b.mtime - a.mtime).map(f => `<div onclick="pick('${esc(f.path).replace(/\\/g,'\\\\')}')"><span>🎬 ${esc(f.name)}</span><span class="hint">${f.size_mb} MB · ${new Date(f.mtime*1000).toLocaleDateString()}</span></div>`).join('');
+    $('blist').innerHTML = html || '<div class="hint">No videos here</div>';
+  } catch (e) { $('blist').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+function pick(p) { const el = $(browseTarget); el.value = browseTarget === 'face' && el.value.trim() ? el.value.trim() + '\n' + p : p; localStorage.setItem('lastDir', p.replace(/[\\/][^\\/]*$/, '')); closeModal(); }
+
+// ---------------------------------------------------------------- jobs
+async function createJob() {
+  $('formErr').textContent = '';
+  try {
+    const j = await api('/api/jobs', { method:'POST', body: { screen_path: $('screen').value, face_paths: $('face').value,
+                                                               notes: $('notes').value, num_clips: +$('num').value || null } });
+    selected = j.id; localStorage.setItem('sel', selected); refresh();
+  } catch (e) { $('formErr').textContent = e.message; }
+}
+
+function baseName(p) { return (p || '').split(/[\\/]/).pop(); }
+function jobName(j) { return baseName(j.screen_path); }
+
+function drawJobs() {
+  $('jobs').innerHTML = jobs.map(j => {
+    const ready = j.clips.filter(c => c.status !== 'error' && !c.rejected).length;
+    const label = { queued:'Queued', running:'Working', done:'Done', error:'Error', live:'🔴 Live' }[j.status] || j.status;
+    return `<div class="job ${j.id === selected ? 'sel' : ''}" onclick="selectJob('${j.id}')">
+      <div class="name">${j.kind === 'live' ? '🔴 ' : j.kind === 'replay' ? '⏺ ' : ''}${esc(jobName(j))}</div>
+      <div class="meta">${label} · ${ready} Shorts${(j.face_paths || []).length ? ` · 📱 ${j.face_paths.length} face file(s)` : ''}</div>
+      ${j.status === 'running' || j.status === 'queued' ? `<div class="meta">${esc(j.message)}</div><div class="bar"><i style="width:${(j.progress*100).toFixed(0)}%"></i></div>` : ''}
+    </div>`; }).join('') || '<div class="hint">No projects yet</div>';
+}
+
+function selectJob(id) { selected = id; localStorage.setItem('sel', id); for (const k in sigs) delete sigs[k]; $('detail').innerHTML = ''; draw(); }
+
+function draw() {
+  drawJobs();
+  const j = jobs.find(x => x.id === selected);
+  if (!j) return;
+  let head = $('jobhead');
+  if (!head) { $('detail').innerHTML = `<div id="jobhead"></div><div class="grid" id="cards"></div>`; head = $('jobhead'); }
+  head.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <h2 style="margin:0">${esc(jobName(j))}</h2>
+      <span class="hint">${esc(j.message || '')}${(j.faces || []).length ? ' · face video sync: ' + j.faces.map(f => `${esc(baseName(f.path))} ${f.ok ? (f.offset > 0 ? '+' : '') + f.offset + 's ✓' : '✗ no match'}`).join(', ') : ''}</span>
+      <span style="margin-left:auto"></span>
+      ${j.status === 'error' ? `<button onclick="retry('${j.id}')">Retry</button>` : ''}
+      <button onclick="delJob('${j.id}')">Delete project</button></div>
+      ${j.status === 'running' || j.status === 'queued' ? `<div class="bar" style="margin-bottom:14px"><i style="width:${(j.progress*100).toFixed(0)}%"></i></div>` : ''}`;
+  const cards = $('cards');
+  for (const c of j.clips) {
+    const key = j.id + ':' + c.n;
+    const sig = [c.status, c.file, c.rendered_at, c.youtube_id, c.privacy, c.publish_at, c.rejected, c.error, c.upload_progress].join('|');
+    let el = document.getElementById('card-' + key);
+    if (el && sigs[key] === sig) continue;
+    if (el && el.contains(document.activeElement) && el.dataset.dirty) continue;   // don't clobber typing
+    sigs[key] = sig;
+    const html = cardHTML(j, c);
+    if (el) el.outerHTML = html; else cards.insertAdjacentHTML('beforeend', html);
+  }
+}
+
+function cardHTML(j, c) {
+  const id = `${j.id}:${c.n}`, dur = c.end - c.start;
+  const capText = (c.captions || []).map(l => l.map(w => w.word).join(' ')).join('\n');
+  const yt = c.youtube_id ? `<a href="https://youtu.be/${c.youtube_id}" target="_blank">youtu.be/${c.youtube_id}</a>` : '';
+  const privacy = c.privacy === 'scheduled' ? `<span class="tag warn">Scheduled ${new Date(c.publish_at).toLocaleString()}</span>`
+                : c.privacy === 'public' ? '<span class="tag ok">Public</span>'
+                : c.youtube_id ? '<span class="tag">Private on YouTube</span>' : '';
+  const statusTag = { rendering:'<span class="tag warn">Rendering…</span>', uploading:`<span class="tag warn">Uploading ${Math.round((c.upload_progress||0)*100)}%</span>`,
+                      error:'<span class="tag err">Error</span>' }[c.status] || '';
+  const video = c.file && c.status !== 'rendering'
+      ? `<video src="/media/${j.id}/${c.file}?v=${c.rendered_at}" controls preload="metadata"></video>`
+      : `<div class="ph">${c.status === 'error' ? 'Render failed' : 'Rendering…'}</div>`;
+  return `<div class="card ${c.rejected ? 'rejected' : ''}" id="card-${id}" oninput="this.dataset.dirty=1">
+    <div>${video}</div>
+    <div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <span class="score">${c.score}/10</span><b>Short ${c.n}</b>
+        <span class="hint">${fmt(c.start)} → ${fmt(c.end)} · ${dur.toFixed(0)}s${c.face != null && j.faces ? ' · 📱 ' + esc(baseName(j.faces[c.face].path)) : ' · no face cam'}</span> ${statusTag} ${privacy}
+      </div>
+      <div class="why">🎣 ${esc(c.hook)}</div>
+      <label>Title</label><input data-f="title" value="${esc(c.title)}" maxlength="100">
+      <label>Description</label><textarea data-f="description" rows="4">${esc(c.description)}</textarea>
+      <label>Tags (comma separated)</label><input data-f="tags" value="${esc((c.tags||[]).join(', '))}">
+      <div class="times">
+        <div><label>Start (s)</label><input data-f="start" type="number" step="0.1" value="${c.start}">
+          <div class="nudge"><button onclick="nudge('${id}','start',-1)">-1s</button><button onclick="nudge('${id}','start',1)">+1s</button></div></div>
+        <div><label>End (s)</label><input data-f="end" type="number" step="0.1" value="${c.end}">
+          <div class="nudge"><button onclick="nudge('${id}','end',-1)">-1s</button><button onclick="nudge('${id}','end',1)">+1s</button></div></div>
+      </div>
+      <details><summary>Edit captions (one line per caption)</summary><textarea data-f="captions_text" rows="7">${esc(capText)}</textarea></details>
+      <div class="actions">
+        <button onclick="saveClip('${id}')">💾 Save${c.youtube_id ? ' (updates YouTube)' : ' / re-render'}</button>
+        ${c.youtube_id ? '' : `<button class="green" ${c.status !== 'ready' || c.rejected ? 'disabled' : ''} onclick="upload('${id}')">⬆ Upload as private</button>`}
+        ${c.youtube_id && c.privacy !== 'public' ? `<button class="primary" onclick="publish('${id}')">🚀 Make public now</button>
+           <input type="datetime-local" id="when-${id}" style="width:auto"><button onclick="schedule('${id}')">⏰ Schedule</button>` : ''}
+        <button onclick="reject('${id}', ${!!c.rejected})">${c.rejected ? 'Restore' : '🗑 Skip'}</button>
+        ${c.file ? `<a href="/media/${j.id}/${c.file}" download="${esc(c.title || 'short')}.mp4"><button>⬇ MP4</button></a>` : ''}
+      </div>
+      ${yt ? `<div class="why">${yt}</div>` : ''}
+      ${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}
+    </div></div>`;
+}
+
+function fields(id) {
+  const el = document.getElementById('card-' + id), out = {};
+  el.querySelectorAll('[data-f]').forEach(i => out[i.dataset.f] = i.value);
+  out.tags = out.tags.split(',').map(t => t.trim()).filter(Boolean);
+  return out;
+}
+function nudge(id, f, d) { const i = document.querySelector(`#card-${CSS.escape(id)} [data-f=${f}]`); i.value = (+i.value + d).toFixed(2);
+  document.getElementById('card-' + id).dataset.dirty = 1; }
+async function act(id, fn) { const [j, n] = id.split(':'); try { await fn(j, n); delete document.getElementById('card-' + id).dataset.dirty; delete sigs[id]; await refresh(); }
+  catch (e) { alert(e.message); } }
+const saveClip = id => act(id, (j, n) => api(`/api/jobs/${j}/clips/${n}`, { method:'PUT', body: fields(id) }));
+const upload  = id => act(id, async (j, n) => { await api(`/api/jobs/${j}/clips/${n}`, { method:'PUT', body: fields(id) });
+                                                return api(`/api/jobs/${j}/clips/${n}/upload`, { method:'POST' }); });
+const publish = id => confirm('Make this Short PUBLIC on YouTube now?') && act(id, (j, n) => api(`/api/jobs/${j}/clips/${n}/publish`, { method:'POST', body:{ privacy:'public' } }));
+const schedule = id => { const v = document.getElementById('when-' + id).value; if (!v) return alert('Pick a date and time first');
+  act(id, (j, n) => api(`/api/jobs/${j}/clips/${n}/publish`, { method:'POST', body:{ publish_at: new Date(v).toISOString().replace(/\.\d+Z$/, 'Z') } })); };
+const reject = (id, undo) => act(id, (j, n) => api(`/api/jobs/${j}/clips/${n}/reject`, { method:'POST', body:{ undo } }));
+async function retry(id) { await api(`/api/jobs/${id}/retry`, { method:'POST' }); refresh(); }
+async function delJob(id) { if (!confirm('Delete this project and its rendered Shorts from the clipper?\n(Your original recordings are NOT touched. Videos already on YouTube stay there.)')) return;
+  await api(`/api/jobs/${id}`, { method:'DELETE' }); selected = null; $('detail').innerHTML = ''; refresh(); }
+
+// ---------------------------------------------------------------- youtube + live
+async function connectYT() { $('ytText').textContent = 'Opening Google sign-in…';
+  try { const r = await api('/api/youtube/connect', { method:'POST' }); $('ytText').textContent = 'YouTube: ' + r.channel; $('ytDot').classList.add('on'); }
+  catch (e) { alert(e.message); refresh(); } }
+async function toggleLive() { await api(status.live?.running ? '/api/live/stop' : '/api/live/start', { method:'POST' }); refresh(); }
+
+// ---------------------------------------------------------------- first-run setup
+const stMark = (id, cls, text) => { $(id).className = 'st ' + cls; $(id).textContent = text; };
+async function openSetup() { $('setupModal').classList.add('show'); loadSetup(); }
+function closeSetup(done) { $('setupModal').classList.remove('show'); if (done) localStorage.setItem('setupSeen', '1'); }
+async function loadSetup() {
+  let s; try { s = await api('/api/setup/status'); } catch (e) { return; }
+  const h = s.hardware || {};
+  $('suSystem').innerHTML = [
+    s.ffmpeg ? '✓ FFmpeg found' : '✗ <b>FFmpeg missing</b> — run “Install AI Clipper.bat” again',
+    `Speech-to-text: ${s.whisper.device === 'cuda' ? `GPU (${esc(h.gpu || 'NVIDIA')})` : 'CPU — works, but a long video takes a while'} · model ${esc(s.whisper.model)}`,
+  ].join('<br>');
+  s.ai.ready ? stMark('suAiSt', 'ok', '✓ ready') : stMark('suAiSt', 'todo', '● needed');
+  $('suAiInfo').textContent = s.ai.ready ? ` Using ${s.ai.label} · ${s.ai.model}` : '';
+  s.youtube.connected ? stMark('suYtSt', 'ok', '✓ connected')
+    : s.youtube.secret ? stMark('suYtSt', 'todo', '● file saved — click Connect YouTube') : stMark('suYtSt', 'off', 'not set up');
+  return s;
+}
+async function uploadSecret(input) {
+  const f = input.files[0]; if (!f) return;
+  $('suYtMsg').className = 'aimsg'; $('suYtMsg').textContent = 'Saving…';
+  try { const r = await api('/api/setup/youtube-secret', { method:'POST', body:{ content: await f.text() } });
+        $('suYtMsg').className = 'aimsg ok';
+        $('suYtMsg').textContent = `✓ Saved (project ${r.project}). Now click “Connect YouTube” and allow access in the Google window.`; }
+  catch (e) { $('suYtMsg').className = 'aimsg bad'; $('suYtMsg').textContent = '✗ ' + e.message; }
+  input.value = ''; loadSetup();
+}
+async function testOBS() {
+  $('suObsMsg').className = 'aimsg'; $('suObsMsg').textContent = 'Connecting to OBS…';
+  try { const r = await api('/api/setup/obs-test', { method:'POST' });
+        stMark('suObsSt', 'ok', '✓ connected');
+        $('suObsMsg').className = 'aimsg ok';
+        $('suObsMsg').textContent = `✓ OBS ${r.version} · scene “${r.scene}” · ` +
+          (r.webcam ? `webcam “${r.webcam}” found` : 'no visible webcam in this scene (Shorts will be screen-only)') +
+          '. Press “Start live auto-clip” at the top when you go live.'; }
+  catch (e) { stMark('suObsSt', 'todo', '✗ not connected'); $('suObsMsg').className = 'aimsg bad'; $('suObsMsg').textContent = '✗ ' + e.message; }
+}
+(async () => {      // first visit: show the setup guide until an AI is ready
+  const s = await loadSetup();
+  if (location.hash === '#setup') openSetup();             // links like http://localhost:8765/#setup
+  else if (location.hash === '#ai') openAI();
+  else if (s && !s.ai.ready && !localStorage.getItem('setupSeen')) openSetup();
+})();
+
+// ---------------------------------------------------------------- AI settings
+let aiCfg = null, aiSel = null, aiModelsFor = null;
+const aiProv = () => aiCfg.providers.find(p => p.id === aiSel);
+const aiMsg = (text, cls = '') => { $('aiMsg').textContent = text; $('aiMsg').className = 'aimsg ' + cls; };
+
+async function openAI() {
+  aiCfg = await api('/api/ai/settings'); aiSel = aiCfg.provider; aiModelsFor = null;
+  $('aiModal').classList.add('show'); drawAI(); loadModels(true);
+}
+let aiFromSetup = false;
+function closeAI() { $('aiModal').classList.remove('show'); $('aiKey').value = '';
+  if (aiFromSetup) { aiFromSetup = false; openSetup(); } }
+function aiPick(id) { aiSel = id; aiModelsFor = null; drawAI(); loadModels(true); }
+
+function drawAI() {
+  const p = aiProv();
+  $('aiProvs').innerHTML = aiCfg.providers.map(x => `
+    <div class="prov ${x.id === aiSel ? 'sel' : ''}" onclick="aiPick('${x.id}')">
+      <b>${esc(x.label)}</b>
+      <span class="hint">${x.id === aiCfg.provider ? '<span class="inuse">● in use</span> · ' : ''}${
+        x.needs_key ? (x.key_hint ? '🔑 ' + esc(x.key_hint) : 'no key yet') : 'no key · runs on your PC'}</span>
+    </div>`).join('');
+  $('aiKeyRow').style.display = p.needs_key ? '' : 'none';
+  $('aiKey').value = ''; $('aiKey').placeholder = p.key_hint ? `${p.key_hint} — paste a new key to replace it` : 'Paste your API key here';
+  $('aiKeyLink').href = p.key_url; $('aiKeyDel').style.display = p.key_hint ? '' : 'none';
+  $('aiOllamaRow').style.display = p.id === 'ollama' ? '' : 'none';
+  $('aiHost').value = aiCfg.ollama_host || '';
+  $('aiModel').value = p.model || '';
+  $('aiModels').innerHTML = ''; $('aiModelNote').textContent = ''; $('aiAdvice').style.display = 'none';
+  aiMsg('');
+}
+
+async function loadModels(quiet = false) {
+  const p = aiProv(), key = $('aiKey').value.trim();
+  if (p.needs_key && !key && !p.key_hint) { if (!quiet) aiMsg('Paste your API key first, then press Load models.', 'bad'); return; }
+  if (!quiet) aiMsg('Loading models…');
+  try {
+    const r = await api('/api/ai/models', { method:'POST', body:{ provider: p.id, key } });
+    if (aiSel !== p.id) return;
+    aiModelsFor = p.id;
+    $('aiModels').innerHTML = r.models.map(m => `<option value="${esc(m.id)}">${esc(m.note || '')}</option>`).join('');
+    const pick = r.models.find(m => m.id === $('aiModel').value);
+    $('aiModelNote').textContent = r.models.length
+      ? `${r.models.length} models available — click the box to pick one.` + (pick?.note ? `  Selected: ${pick.note}` : '')
+      : (p.id === 'ollama' ? 'No models downloaded yet — see the tip below.' : 'No models found for this key.');
+    if (!$('aiModel').value && r.models.length)    // prefer a local model that fits the GPU
+      $('aiModel').value = (r.models.find(m => (m.note || '').includes('fits your GPU')) || r.models[0]).id;
+    if (r.advice) { const h = r.hardware || {};
+      $('aiAdvice').style.display = '';
+      $('aiAdvice').textContent = (h.gpu ? `Your PC: ${h.gpu}, ${h.vram_gb} GB VRAM, ${h.ram_gb} GB RAM.\n` : '') + r.advice; }
+    if (!quiet) aiMsg('');
+  } catch (e) { if (aiSel === p.id) aiMsg(e.message, 'bad'); }
+}
+$('aiModel').addEventListener('change', () => {
+  const o = [...$('aiModels').options].find(o => o.value === $('aiModel').value);
+  if (o?.textContent) $('aiModelNote').textContent = 'Selected: ' + o.textContent;
+});
+
+function aiBody() { const p = aiProv();
+  return { provider: p.id, model: $('aiModel').value.trim(), key: $('aiKey').value.trim(),
+           ollama_host: p.id === 'ollama' ? $('aiHost').value.trim() : undefined }; }
+
+async function testAI() {
+  const b = aiBody(); if (!b.model) { aiMsg('Choose a model first (press ↻ Load models).', 'bad'); return; }
+  aiMsg(`Testing ${aiProv().label} · ${b.model}… (local models can take a minute the first time)`);
+  try { const r = await api('/api/ai/test', { method:'POST', body:b });
+        aiMsg(`✓ Works — it replied “${r.reply}” in ${r.seconds}s`, 'ok'); }
+  catch (e) { aiMsg('✗ ' + e.message, 'bad'); }
+}
+async function saveAI() {
+  const b = aiBody(); if (!b.model) { aiMsg('Choose a model first (press ↻ Load models).', 'bad'); return; }
+  if (aiProv().needs_key && !b.key && !aiProv().key_hint) { aiMsg('Paste your API key first.', 'bad'); return; }
+  try { aiCfg = await api('/api/ai/settings', { method:'POST', body:{ ...b, make_active:true } });
+        drawAI(); aiMsg(`✓ Saved. New projects and live checks now use ${aiProv().label} · ${aiProv().model}.`, 'ok'); refresh(); loadSetup(); }
+  catch (e) { aiMsg(e.message, 'bad'); }
+}
+async function removeKey() {
+  if (!confirm(`Delete the saved ${aiProv().label} key from this PC?`)) return;
+  aiCfg = await api('/api/ai/settings', { method:'POST', body:{ provider: aiSel, remove_key:true, make_active:false } });
+  drawAI(); aiMsg('Key removed.', 'ok');
+}
+
+function drawStatus() {
+  const l = status.live || {};
+  if (status.ai) { const names = { gemini:'Gemini', openai:'ChatGPT', claude:'Claude', ollama:'Ollama' };
+    $('aiText').textContent = `AI: ${names[status.ai.provider] || status.ai.provider}${status.ai.model ? ' · ' + status.ai.model : ' · choose model'}`; }
+  $('ytDot').classList.toggle('on', !!status.youtube_connected);
+  if (!$('ytText').textContent.startsWith('YouTube: ')) $('ytText').textContent = status.youtube_connected ? 'YouTube connected' : 'YouTube not connected';
+  $('ytBtn').style.display = status.youtube_connected ? 'none' : '';
+  $('liveBtn').textContent = l.running ? 'Stop live auto-clip' : 'Start live auto-clip';
+  $('obsDot').className = 'dot' + (l.recording ? ' rec' : l.connected ? ' on' : '');
+  $('obsText').textContent = !l.running ? 'OBS live: off' : !l.connected ? 'Waiting for OBS…'
+      : l.recording ? (l.streaming ? 'LIVE + recording' : 'Recording') : (l.streaming ? 'Live' : 'OBS connected, idle');
+  $('livebox').style.display = l.running ? '' : 'none';
+  if (l.running) {
+    $('liveInfo').textContent = l.next_check && l.recording ? `· next check ${new Date(l.next_check*1000).toLocaleTimeString()}` : '';
+    $('liveLog').textContent = (l.log || []).slice().reverse().join('\n');
+  }
+}
+
+async function refresh() {
+  try { [jobs, status] = await Promise.all([api('/api/jobs'), api('/api/status')]); draw(); drawStatus(); } catch (e) {}
+}
+refresh(); setInterval(refresh, 2500);
+</script>
+</body>
+</html>

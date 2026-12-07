@@ -1,0 +1,12 @@
+# Personal files - never commit these
+.env
+client_secret.json
+data/
+install.log
+# Installed by "Install AI Clipper.bat"
+.venv/
+tools/uv/
+tools/python/
+bin/
+__pycache__/
+*.pyc
